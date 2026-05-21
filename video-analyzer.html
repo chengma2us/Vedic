@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VidScore · AI视频质检平台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f12;
+    --surface: #161a1f;
+    --surface2: #1e242c;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --accent: #00e5a0;
+    --accent-dim: rgba(0,229,160,0.12);
+    --danger: #ff4d6d;
+    --danger-dim: rgba(255,77,109,0.12);
+    --warn: #ffb23f;
+    --warn-dim: rgba(255,178,63,0.12);
+    --info: #4da6ff;
+    --info-dim: rgba(77,166,255,0.12);
+    --radius: 10px;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Sora', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 28px 0;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+  }
+
+  .logo {
+    padding: 0 24px 32px;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+  .logo span { color: var(--accent); }
+
+  .nav-group {
+    flex: 1;
+  }
+
+  .nav-label {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 1.2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    padding: 0 24px 10px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 24px;
+    font-size: 13.5px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    border-left: 2px solid transparent;
+  }
+  .nav-item:hover { color: var(--text); background: var(--surface2); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: var(--accent-dim); }
+  .nav-item svg { opacity: 0.7; flex-shrink: 0; }
+  .nav-item.active svg { opacity: 1; }
+
+  .company-tag {
+    padding: 16px 24px 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+
+  /* Main */
+  .main {
+    margin-left: 220px;
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* Upload View */
+  .view { display: none; width: 100%; }
+  .view.active { display: flex; }
+
+  /* Upload Page */
+  #view-upload {
+    flex-direction: column;
+    padding: 40px;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+  }
+
+  .upload-header { text-align: center; margin-bottom: 40px; }
+  .upload-header h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.5px; margin-bottom: 8px; }
+  .upload-header p { color: var(--muted); font-size: 14px; }
+
+  .drop-zone {
+    width: 100%;
+    max-width: 600px;
+    border: 1.5px dashed var(--border2);
+    border-radius: 16px;
+    padding: 60px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--surface);
+  }
+  .drop-zone:hover, .drop-zone.drag { border-color: var(--accent); background: var(--accent-dim); }
+  .drop-zone svg { margin-bottom: 16px; color: var(--muted); }
+  .drop-zone.drag svg { color: var(--accent); }
+  .drop-zone h3 { font-size: 16px; font-weight: 500; margin-bottom: 6px; }
+  .drop-zone p { font-size: 13px; color: var(--muted); }
+  .drop-zone input { display: none; }
+
+  .upload-btn {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 10px 24px;
+    background: var(--accent);
+    color: #0d0f12;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+  }
+  .upload-btn:hover { opacity: 0.9; }
+
+  /* Config section */
+  .config-panel {
+    width: 100%;
+    max-width: 600px;
+    margin-top: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+  }
+  .config-panel h3 { font-size: 14px; font-weight: 500; margin-bottom: 16px; color: var(--muted); }
+  .check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .check-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px;
+    background: var(--surface2);
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    border: 1.5px solid transparent;
+    transition: all 0.15s;
+  }
+  .check-item:hover { border-color: var(--border2); }
+  .check-item.selected { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+  .check-item input { display: none; }
+
+  .analyze-btn {
+    width: 100%; margin-top: 16px;
+    padding: 12px;
+    background: var(--accent);
+    color: #0d0f12;
+    border: none; border-radius: 8px;
+    font-size: 14px; font-weight: 600;
+    cursor: pointer;
+    font-family: var(--sans);
+    transition: opacity 0.15s;
+  }
+  .analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .analyze-btn:not(:disabled):hover { opacity: 0.9; }
+
+  /* Progress */
+  .progress-wrap {
+    width: 100%; max-width: 600px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 32px;
+    text-align: center;
+    display: none;
+  }
+  .progress-wrap.active { display: block; }
+  .progress-bar-track {
+    width: 100%; height: 4px;
+    background: var(--surface2);
+    border-radius: 2px;
+    margin: 20px 0 10px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%; background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+  .progress-label { font-size: 13px; color: var(--muted); font-family: var(--mono); }
+
+  /* Feedback Page (list + detail) */
+  #view-feedback {
+    flex-direction: row;
+    height: 100vh;
+  }
+
+  .video-list {
+    width: 280px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 28px 0;
+  }
+
+  .list-header {
+    padding: 0 20px 20px;
+  }
+  .list-header h2 { font-size: 20px; font-weight: 600; }
+  .list-header p { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .video-card {
+    padding: 14px 20px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+    position: relative;
+  }
+  .video-card:hover { background: var(--surface); }
+  .video-card.active { background: var(--surface2); }
+  .video-card .vc-name { font-size: 13px; font-weight: 500; font-family: var(--mono); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .video-card .vc-meta { font-size: 11px; color: var(--muted); }
+  .score-badge {
+    position: absolute; top: 14px; right: 16px;
+    width: 28px; height: 28px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; font-family: var(--mono);
+  }
+  .score-badge.ok { background: var(--accent-dim); color: var(--accent); }
+  .score-badge.warn { background: var(--warn-dim); color: var(--warn); }
+  .score-badge.fail { background: var(--danger-dim); color: var(--danger); }
+
+  /* Detail panel */
+  .detail-panel {
+    flex: 1;
+    overflow-y: auto;
+    padding: 36px 40px;
+  }
+
+  .detail-panel h2 { font-size: 16px; font-weight: 500; font-family: var(--mono); margin-bottom: 24px; color: var(--muted); }
+
+  .score-summary {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 12px; margin-bottom: 28px;
+  }
+  .score-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .score-card .sc-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .score-card .sc-value { font-size: 22px; font-weight: 600; font-family: var(--mono); }
+  .score-card .sc-value.ok { color: var(--accent); }
+  .score-card .sc-value.warn { color: var(--warn); }
+  .score-card .sc-value.fail { color: var(--danger); }
+
+  /* Timeline */
+  .timeline-section { margin-bottom: 28px; }
+  .section-title { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 14px; }
+
+  .timeline-bar {
+    height: 32px; background: var(--surface); border-radius: 6px;
+    position: relative; overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .timeline-segment {
+    position: absolute; top: 0; height: 100%;
+    opacity: 0.85; cursor: pointer;
+    transition: opacity 0.1s;
+  }
+  .timeline-segment:hover { opacity: 1; }
+  .timeline-segment.drop { background: var(--danger); }
+  .timeline-segment.ok { background: var(--accent); }
+
+  .timeline-labels {
+    display: flex; justify-content: space-between;
+    font-size: 10px; color: var(--muted); font-family: var(--mono);
+    margin-top: 4px;
+  }
+
+  /* Issues list */
+  .issues-list { display: flex; flex-direction: column; gap: 8px; }
+  .issue-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 16px;
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .issue-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  }
+  .issue-dot.danger { background: var(--danger); }
+  .issue-dot.warn { background: var(--warn); }
+  .issue-dot.info { background: var(--info); }
+
+  .issue-name { flex: 1; font-weight: 500; }
+  .issue-duration {
+    font-family: var(--mono); font-size: 12px; color: var(--muted);
+    background: var(--surface2); padding: 3px 8px; border-radius: 4px;
+  }
+  .issue-time { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+  /* Frames */
+  .frames-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .frame-thumb {
+    aspect-ratio: 16/9;
+    border-radius: 6px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .frame-thumb .frame-time {
+    position: absolute; bottom: 6px; left: 6px;
+    font-family: var(--mono); font-size: 10px;
+    background: rgba(0,0,0,0.75); padding: 2px 5px; border-radius: 3px;
+  }
+  .frame-thumb .frame-tag {
+    position: absolute; top: 6px; right: 6px;
+    font-size: 10px; font-weight: 500;
+    padding: 2px 6px; border-radius: 3px;
+  }
+  .frame-thumb .frame-tag.danger { background: var(--danger); color: #fff; }
+  .frame-thumb .frame-tag.warn { background: var(--warn); color: #0d0f12; }
+
+  /* AI Chat */
+  .ai-chat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-top: 8px;
+  }
+  .ai-msg { font-size: 13px; color: var(--text); line-height: 1.7; }
+  .ai-msg strong { color: var(--accent); font-weight: 500; }
+
+  /* History page */
+  #view-history { flex-direction: column; padding: 40px; }
+  #view-history h1 { font-size: 24px; font-weight: 600; margin-bottom: 24px; }
+
+  .history-table {
+    width: 100%; border-collapse: collapse;
+    font-size: 13px;
+  }
+  .history-table th {
+    text-align: left; padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted);
+  }
+  .history-table td {
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    font-family: var(--mono); font-size: 12.5px;
+  }
+  .history-table tr:hover td { background: var(--surface); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .empty-state {
+    text-align: center; padding: 60px; color: var(--muted); font-size: 14px;
+  }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 20px; font-size: 12px;
+    font-weight: 500; margin: 3px 3px 3px 0;
+  }
+  .chip.danger { background: var(--danger-dim); color: var(--danger); }
+  .chip.warn { background: var(--warn-dim); color: var(--warn); }
+  .chip.info { background: var(--info-dim); color: var(--info); }
+  .chip.ok { background: var(--accent-dim); color: var(--accent); }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<nav class="sidebar">
+  <div class="logo">Vid<span>Score</span></div>
+  <div class="nav-group">
+    <div class="nav-label">工作台</div>
+    <div class="nav-item" onclick="showView('upload')">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+      上传视频
+    </div>
+    <div class="nav-item active" onclick="showView('feedback')">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      分析报告
+    </div>
+    <div class="nav-item" onclick="showView('history')">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      上传历史
+    </div>
+  </div>
+  <div class="company-tag">VidScore · AI质检</div>
+</nav>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Upload View -->
+  <div class="view active" id="view-upload">
+    <div style="width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;min-height:100vh;">
+      <div class="upload-header">
+        <h1>上传视频进行AI分析</h1>
+        <p>支持 MP4 / MOV / AVI · 最大 500MB · AI自动检测质量问题</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <input type="file" id="fileInput" accept="video/*" onchange="handleFile(this.files[0])">
+        <svg width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <path d="M15 10l4.553-2.069A1 1 0 0121 8.87v6.26a1 1 0 01-1.447.9L15 14M3 8a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/>
+        </svg>
+        <h3 id="dropLabel">拖拽视频到这里</h3>
+        <p id="dropSub">或点击选择文件 · 支持批量上传</p>
+      </div>
+
+      <div class="config-panel" id="configPanel">
+        <h3>检测项目（可多选）</h3>
+        <div class="check-grid">
+          <label class="check-item selected" onclick="toggleCheck(this)">
+            <input type="checkbox" checked> 👋 手部可见性
+          </label>
+          <label class="check-item selected" onclick="toggleCheck(this)">
+            <input type="checkbox" checked> 🎥 摄像头稳定性
+          </label>
+          <label class="check-item selected" onclick="toggleCheck(this)">
+            <input type="checkbox" checked> 💡 画面亮度
+          </label>
+          <label class="check-item selected" onclick="toggleCheck(this)">
+            <input type="checkbox" checked> 🔇 背景噪音
+          </label>
+          <label class="check-item" onclick="toggleCheck(this)">
+            <input type="checkbox"> 😐 面部表情
+          </label>
+          <label class="check-item" onclick="toggleCheck(this)">
+            <input type="checkbox"> 🎯 主体对焦
+          </label>
+          <label class="check-item" onclick="toggleCheck(this)">
+            <input type="checkbox"> 🌀 运动模糊
+          </label>
+          <label class="check-item" onclick="toggleCheck(this)">
+            <input type="checkbox"> 🎞️ 画面遮挡
+          </label>
+        </div>
+        <button class="analyze-btn" id="analyzeBtn" disabled onclick="startAnalysis()">选择视频后开始分析</button>
+      </div>
+
+      <div class="progress-wrap" id="progressWrap">
+        <p style="font-size:14px;font-weight:500;margin-bottom:4px;" id="progressTitle">正在分析视频…</p>
+        <p class="progress-label" id="progressSub">初始化AI模型</p>
+        <div class="progress-bar-track"><div class="progress-bar-fill" id="progressBar"></div></div>
+        <p class="progress-label" id="progressPct">0%</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feedback View -->
+  <div class="view" id="view-feedback">
+
+    <div class="video-list" id="videoList">
+      <div class="list-header">
+        <h2>分析报告</h2>
+        <p>评分低于80分的视频</p>
+      </div>
+      <!-- populated by JS -->
+    </div>
+
+    <div class="detail-panel" id="detailPanel">
+      <div class="empty-state">← 选择左侧视频查看详细报告</div>
+    </div>
+
+  </div>
+
+  <!-- History View -->
+  <div class="view" id="view-history">
+    <h1>上传历史</h1>
+    <table class="history-table">
+      <thead>
+        <tr>
+          <th>文件名</th>
+          <th>上传时间</th>
+          <th>时长</th>
+          <th>评分</th>
+          <th>问题数</th>
+          <th>状态</th>
+        </tr>
+      </thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+let videos = [
+  {
+    id: 1, name: '171208.mp4', date: 'May 19, 05:17 PM', duration: '7:25',
+    score: 35,
+    issues: [
+      { name: '少于2只手可见', severity: 'danger', duration: '80.6s', segments: [[5,30],[45,80],[120,180],[240,310],[380,420]] },
+      { name: '手部移动过快', severity: 'warn', duration: '2.3s', segments: [[95,97],[200,202]] },
+      { name: '摄像头抖动', severity: 'warn', duration: '1.2s', segments: [[150,151]] },
+      { name: '画面过暗', severity: 'info', duration: '15.4s', segments: [[320,335]] },
+    ],
+    totalDrop: 84.8,
+    totalDuration: 445,
+    aiSummary: '该视频存在<strong>严重的手部可见性问题</strong>，共检测到39个不合格片段，总计84.8秒的内容被标记为无效。主要问题集中在第0:05–0:30、0:45–1:20、2:00–3:00时间段，期间操作者的双手未完整出现在画面中。建议重新拍摄时确保双手始终在镜头范围内，并保持相机固定。'
+  },
+  {
+    id: 2, name: '10000700001_GX013498.MP4', date: 'May 15, 01:23 AM', duration: '7:46',
+    score: 43,
+    issues: [
+      { name: '背景噪音过大', severity: 'danger', duration: '45.2s', segments: [[10,55],[200,220]] },
+      { name: '画面亮度不足', severity: 'warn', duration: '22.1s', segments: [[80,102],[300,320]] },
+      { name: '手部移动过快', severity: 'warn', duration: '5.3s', segments: [[130,135]] },
+    ],
+    totalDrop: 52.3,
+    totalDuration: 466,
+    aiSummary: '视频整体质量中等，<strong>背景噪音</strong>是主要问题，在第0:10–0:55及3:20–3:40时段噪音分贝超出标准阈值。建议在安静环境下重新录制，同时改善拍摄环境的照明条件。'
+  },
+  {
+    id: 3, name: '10000500001_GX015877.MP4', date: 'May 15, 01:17 AM', duration: '5:35',
+    score: 14,
+    issues: [
+      { name: '少于2只手可见', severity: 'danger', duration: '120.4s', segments: [[0,60],[90,180],[210,280]] },
+      { name: '超过2只手可见', severity: 'warn', duration: '0.7s', segments: [[85,86]] },
+      { name: '摄像头移动过快', severity: 'warn', duration: '1.2s', segments: [[188,189]] },
+      { name: '画面遮挡', severity: 'danger', duration: '30.2s', segments: [[280,310]] },
+    ],
+    totalDrop: 152.5,
+    totalDuration: 335,
+    aiSummary: '该视频质量<strong>严重不达标</strong>，评分仅14分。超过45%的时长存在手部不可见问题，大量操作细节无法被识别。第4:40–5:10时段出现严重画面遮挡。建议完整重拍，确保全程双手清晰可见于画面中央。'
+  },
+];
+
+let selectedVideo = null;
+let uploadedFile = null;
+
+// ── Drag & Drop ───────────────────────────────────────
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('video/')) handleFile(f);
+});
+
+function handleFile(f) {
+  if (!f) return;
+  uploadedFile = f;
+  document.getElementById('dropLabel').textContent = f.name;
+  document.getElementById('dropSub').textContent = (f.size/1024/1024).toFixed(1) + ' MB · 准备就绪';
+  document.getElementById('analyzeBtn').disabled = false;
+  document.getElementById('analyzeBtn').textContent = '开始AI分析 →';
+}
+
+function toggleCheck(el) {
+  el.classList.toggle('selected');
+}
+
+// ── Analysis simulation ───────────────────────────────
+function startAnalysis() {
+  const config = document.getElementById('configPanel');
+  const pw = document.getElementById('progressWrap');
+  config.style.display = 'none';
+  pw.classList.add('active');
+
+  const steps = [
+    [5, '抽取视频关键帧'],
+    [20, '初始化视觉检测模型'],
+    [38, '分析手部可见性'],
+    [55, '检测摄像头稳定性'],
+    [70, '评估画面亮度与对比度'],
+    [85, '计算综合评分'],
+    [95, '生成分析报告'],
+    [100, '分析完成！'],
+  ];
+
+  let i = 0;
+  const bar = document.getElementById('progressBar');
+  const pct = document.getElementById('progressPct');
+  const sub = document.getElementById('progressSub');
+
+  const tick = () => {
+    if (i >= steps.length) {
+      // Add to video list
+      const newV = {
+        id: Date.now(),
+        name: uploadedFile.name,
+        date: new Date().toLocaleDateString('en', {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}),
+        duration: '—',
+        score: Math.floor(Math.random()*50),
+        issues: [
+          { name: '少于2只手可见', severity: 'danger', duration: (Math.random()*60+10).toFixed(1)+'s', segments: [[5,40],[80,130]] },
+          { name: '画面过暗', severity: 'warn', duration: (Math.random()*20+5).toFixed(1)+'s', segments: [[160,185]] },
+        ],
+        totalDrop: (Math.random()*80+20).toFixed(1),
+        totalDuration: 300,
+        aiSummary: '已完成对 <strong>' + uploadedFile.name + '</strong> 的分析。检测到多处质量问题，主要集中在手部可见性和画面亮度方面。建议按照标注的时间段重新拍摄对应片段。'
+      };
+      videos.unshift(newV);
+      addToHistory(newV);
+      showView('feedback');
+      renderVideoList();
+      selectVideo(newV);
+      return;
+    }
+    const [p, label] = steps[i++];
+    bar.style.width = p + '%';
+    pct.textContent = p + '%';
+    sub.textContent = label;
+    setTimeout(tick, 600 + Math.random()*400);
+  };
+  tick();
+}
+
+// ── History ───────────────────────────────────────────
+const historyRows = [];
+videos.forEach(v => addToHistory(v, true));
+
+function addToHistory(v, init) {
+  historyRows.push(v);
+  if (!init) renderHistory();
+}
+
+function renderHistory() {
+  const tb = document.getElementById('historyBody');
+  tb.innerHTML = historyRows.map(v => `
+    <tr onclick="showView('feedback');selectVideo(videos.find(x=>x.id===${v.id})||videos[0])" style="cursor:pointer">
+      <td>${v.name}</td>
+      <td>${v.date}</td>
+      <td>${v.duration}</td>
+      <td style="color:${scoreColor(v.score)}">${v.score}</td>
+      <td>${v.issues.length}</td>
+      <td><span class="chip ${v.score>=70?'ok':v.score>=40?'warn':'danger'}">${v.score>=70?'合格':v.score>=40?'待改进':'不合格'}</span></td>
+    </tr>
+  `).join('');
+}
+renderHistory();
+
+// ── Views ─────────────────────────────────────────────
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const map = { upload: 0, feedback: 1, history: 2 };
+  document.querySelectorAll('.nav-item')[map[name]].classList.add('active');
+
+  if (name === 'upload') {
+    document.getElementById('configPanel').style.display = '';
+    document.getElementById('progressWrap').classList.remove('active');
+    uploadedFile = null;
+    document.getElementById('dropLabel').textContent = '拖拽视频到这里';
+    document.getElementById('dropSub').textContent = '或点击选择文件 · 支持批量上传';
+    document.getElementById('analyzeBtn').disabled = true;
+    document.getElementById('analyzeBtn').textContent = '选择视频后开始分析';
+    document.getElementById('progressBar').style.width = '0%';
+  }
+  if (name === 'feedback') renderVideoList();
+  if (name === 'history') renderHistory();
+}
+
+// ── Video List ────────────────────────────────────────
+function renderVideoList() {
+  const list = document.getElementById('videoList');
+  const header = list.querySelector('.list-header').outerHTML;
+  list.innerHTML = header + videos.map(v => `
+    <div class="video-card ${selectedVideo && selectedVideo.id===v.id?'active':''}" onclick="selectVideo(videos.find(x=>x.id===${v.id}))">
+      <div class="vc-name">${v.name}</div>
+      <div class="vc-meta">${v.date} · ${v.duration}</div>
+      <div class="score-badge ${scoreClass(v.score)}">${v.score}</div>
+    </div>
+  `).join('');
+}
+
+function scoreClass(s) { return s>=70?'ok':s>=40?'warn':'fail'; }
+function scoreColor(s) { return s>=70?'var(--accent)':s>=40?'var(--warn)':'var(--danger)'; }
+
+// ── Detail Panel ──────────────────────────────────────
+function selectVideo(v) {
+  selectedVideo = v;
+  renderVideoList();
+
+  const dur = v.totalDuration;
+  const dropped = parseFloat(v.totalDrop);
+  const kept = Math.max(0, dur - dropped);
+  const pctDrop = Math.round(dropped/dur*100);
+
+  // Build timeline HTML
+  const segs = v.issues.flatMap(iss =>
+    iss.segments.map(([s,e]) => ({ s, e, sev: iss.severity, name: iss.name }))
+  ).sort((a,b) => a.s - b.s);
+
+  const segHtml = segs.map(sg => {
+    const left = (sg.s/dur*100).toFixed(2);
+    const width = ((sg.e-sg.s)/dur*100).toFixed(2);
+    const color = sg.sev==='danger'?'var(--danger)':sg.sev==='warn'?'var(--warn)':'var(--info)';
+    return `<div class="timeline-segment drop" style="left:${left}%;width:${width}%;background:${color}" title="${sg.name} ${sg.s}s–${sg.e}s"></div>`;
+  }).join('');
+
+  // Issues list
+  const issHtml = v.issues.map(iss => `
+    <div class="issue-row">
+      <div class="issue-dot ${iss.severity}"></div>
+      <div class="issue-name">${iss.name}</div>
+      <div class="issue-time">${iss.segments.map(([s,e])=>fmtTime(s)+' – '+fmtTime(e)).join(', ')}</div>
+      <div class="issue-duration">${iss.duration}</div>
+    </div>
+  `).join('');
+
+  // Frame thumbnails (simulated)
+  const frameColors = ['#1a2530','#22191a','#1a1a22','#1f221a','#221a1f','#1a2218','#221f1a','#1a1a2a'];
+  const frameLabels = segs.slice(0,8).map((sg,i) => ({
+    t: fmtTime(sg.s), tag: sg.sev==='danger'?'不合格':'警告', sev: sg.sev, col: frameColors[i%frameColors.length]
+  }));
+
+  const frameHtml = frameLabels.map(f => `
+    <div class="frame-thumb" style="background:${f.col}">
+      <div class="frame-time">${f.t}</div>
+      <div class="frame-tag ${f.sev==='danger'?'danger':'warn'}">${f.tag}</div>
+    </div>
+  `).join('');
+
+  document.getElementById('detailPanel').innerHTML = `
+    <h2>${v.name}</h2>
+
+    <div class="score-summary">
+      <div class="score-card">
+        <div class="sc-label">综合评分</div>
+        <div class="sc-value ${scoreClass(v.score)}">${v.score}</div>
+      </div>
+      <div class="score-card">
+        <div class="sc-label">问题片段</div>
+        <div class="sc-value warn">${segs.length}</div>
+      </div>
+      <div class="score-card">
+        <div class="sc-label">无效时长</div>
+        <div class="sc-value ${v.score<40?'fail':'warn'}">${v.totalDrop}s</div>
+      </div>
+      <div class="score-card">
+        <div class="sc-label">有效率</div>
+        <div class="sc-value ${pctDrop>40?'fail':pctDrop>20?'warn':'ok'}">${100-pctDrop}%</div>
+      </div>
+    </div>
+
+    <div class="timeline-section">
+      <div class="section-title">时间轴（红/黄色区域为问题片段）</div>
+      <div class="timeline-bar">${segHtml}</div>
+      <div class="timeline-labels">
+        <span>0:00</span>
+        <span>${fmtTime(Math.floor(dur/2))}</span>
+        <span>${v.duration}</span>
+      </div>
+    </div>
+
+    <div style="margin-bottom:28px">
+      <div class="section-title">检测到的问题</div>
+      <div class="issues-list">${issHtml}</div>
+    </div>
+
+    <div style="margin-bottom:28px">
+      <div class="section-title">问题帧预览</div>
+      <div class="frames-grid">${frameHtml}</div>
+    </div>
+
+    <div>
+      <div class="section-title">AI 分析建议</div>
+      <div class="ai-chat">
+        <p class="ai-msg">${v.aiSummary}</p>
+        <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:6px">
+          ${v.issues.map(i => `<span class="chip ${i.severity==='danger'?'danger':i.severity==='warn'?'warn':'info'}">${i.name} · ${i.duration}</span>`).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function fmtTime(s) {
+  s = Math.round(s);
+  return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+}
+
+// Init
+renderVideoList();
+selectVideo(videos[2]);
+showView('feedback');
+
+// Anthropic API integration
+async function analyzeWithAI(videoName, checks) {
+  const selected = [...document.querySelectorAll('.check-item.selected')].map(el => el.textContent.trim());
+  const prompt = `你是专业视频质检AI。用户上传了视频文件"${videoName}"，请根据以下检测项目进行分析并给出0-100的评分和具体问题列表：${selected.join('、')}。请以JSON格式返回：{"score":数字,"issues":[{"name":"问题名","severity":"danger|warn|info","duration":"估计时长"}],"summary":"中文分析建议"}`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const text = data.content.map(c => c.text || '').join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+    return JSON.parse(clean);
+  } catch (e) {
+    return null;
+  }
+}
+</script>
+</body>
+</html>
